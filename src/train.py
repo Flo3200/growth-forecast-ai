@@ -7,11 +7,12 @@ Wachstumsprognose eines einzelnen Landes wiederverwendet werden kann.
 import torch
 import torch.nn as nn
 
-from build_dataset import build_panel, split_and_normalize, FEATURE_COLUMNS
+from build_dataset import build_panel, split_and_normalize, FEATURE_COLUMNS, DATA_DIR
 from model import GrowthForecastNet
 
 
-def train(epochs=300, lr=1e-3, weight_decay=1e-4, model_out="data/growth_model.pt"):
+def train(epochs=300, lr=1e-3, weight_decay=1e-4, model_out=None):
+    model_out = model_out or (DATA_DIR / "growth_model.pt")
     df = build_panel()
     (Xtr, ytr), (Xval, yval), (Xtest, ytest), stats = split_and_normalize(df)
 

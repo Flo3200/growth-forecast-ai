@@ -5,14 +5,19 @@ verfügbaren Werte live über die World-Bank-API.
 """
 
 import sys
+from pathlib import Path
+
 import torch
 
 from model import GrowthForecastNet
 from worldbank import fetch_all_indicators_for_country, INDICATORS
 from efw_loader import EFW_AREA_COLUMNS
 
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-def load_model(path="data/growth_model.pt"):
+
+def load_model(path=None):
+    path = path or (DATA_DIR / "growth_model.pt")
     ckpt = torch.load(path, map_location="cpu")
     model = GrowthForecastNet(n_features=ckpt["n_features"])
     model.load_state_dict(ckpt["state_dict"])
@@ -37,7 +42,7 @@ def latest_feature_vector(iso3, feature_columns, efw_latest_row=None):
     return values, latest_common_year
 
 
-def predict_growth(iso3, efw_latest_row=None, model_path="data/growth_model.pt"):
+def predict_growth(iso3, efw_latest_row=None, model_path=None):
     model, feature_columns, stats = load_model(model_path)
     values, year = latest_feature_vector(iso3, feature_columns, efw_latest_row)
 

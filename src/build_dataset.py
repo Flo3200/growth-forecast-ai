@@ -14,6 +14,8 @@ Test = 2021 bis zum letzten verfügbaren Jahr.
 """
 
 import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -21,11 +23,23 @@ from countries import COUNTRIES_150
 from worldbank import fetch_all_indicators_for_country, INDICATORS
 from efw_loader import load_efw, EFW_AREA_COLUMNS
 
+# Pfade unabhängig vom aktuellen Arbeitsverzeichnis auflösen (funktioniert egal ob das
+# Skript aus dem Repo-Root oder aus src/ heraus aufgerufen wird, z.B. nach %cd src in Colab).
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
 FEATURE_COLUMNS = list(INDICATORS.keys()) + EFW_AREA_COLUMNS
 TARGET_COLUMN = "gdp_growth_next"
 
 
-def build_panel(efw_path="data/raw/efw.xlsx", out_path="data/panel.csv"):
+def build_panel(efw_path=None, out_path=None):
+    efw_path = efw_path or (DATA_DIR / "raw" / "efw.xlsx")
+    out_path = out_path or (DATA_DIR / "panel.csv")
+    if not Path(efw_path).exists():
+        raise FileNotFoundError(
+            f"EFW-Datei nicht gefunden: {efw_path}\n"
+            "Lade zuerst die Fraser-Institute-Exceldatei hoch (Notebook-Zelle 'EFW-Datei hochladen') "
+            "bzw. lege sie unter data/raw/efw.xlsx ab."
+        )
     efw = load_efw(efw_path)
 
     rows = []
@@ -45,12 +59,14 @@ def build_panel(efw_path="data/raw/efw.xlsx", out_path="data/panel.csv"):
     merged[TARGET_COLUMN] = merged.groupby("iso3")["gdp_growth"].shift(-1)
 
     merged = merged.dropna(subset=FEATURE_COLUMNS + [TARGET_COLUMN])
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     merged.to_csv(out_path, index=False)
     print(f"Panel gespeichert: {out_path} ({len(merged)} Zeilen, {merged['iso3'].nunique()} Länder)")
     return merged
 
 
-def split_and_normalize(df, train_end=2017, val_end=2020, stats_path="data/norm_stats.json"):
+def split_and_normalize(df, train_end=2017, val_end=2020, stats_path=None):
+    stats_path = stats_path or (DATA_DIR / "norm_stats.json")
     train = df[df["year"] <= train_end]
     val = df[(df["year"] > train_end) & (df["year"] <= val_end)]
     test = df[df["year"] > val_end]
@@ -61,6 +77,7 @@ def split_and_normalize(df, train_end=2017, val_end=2020, stats_path="data/norm_
     stats = {"mean": mean.to_dict(), "std": std.to_dict(),
              "target_mean": float(train[TARGET_COLUMN].mean()),
              "target_std": float(train[TARGET_COLUMN].std())}
+    Path(stats_path).parent.mkdir(parents=True, exist_ok=True)
     with open(stats_path, "w") as f:
         json.dump(stats, f, indent=2)
 
